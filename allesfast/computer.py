@@ -1372,12 +1372,11 @@ def rv_fct(params, inst, companion, xx=None, settings=None):
                 zeta = estimate_vmac(_teff_rm, _logg_rm, _feh_rm) * float(params.get('A_vzeta_scale', 1.0))
             ecc = params[companion+'_ecc']
             omega = np.rad2deg(np.mod( np.arctan2(params[companion+'_f_s'], params[companion+'_f_c']), 2*np.pi))
-            q1, q2 = params['A_ldc_'+inst]
-            u1 = 2*np.sqrt(q1)*q2; u2 = np.sqrt(q1)*(1-2*q2)
+            u1, u2 = params['A_ldc_'+inst]   # already in u-space: update_params() converts q -> u for every instrument (fixed 2026-12-17; was converted twice)
             teff_val = _teff_rm
             if len(time) == 0:
                 pass  # no data inside transit window, rm stays zero
-            elif np.isnan(rr*ar*period*t0*inc*lambda_r*vsini*zi*zeta*ecc*omega*q1*q2*u1*u2):
+            elif np.isnan(rr*ar*period*t0*inc*lambda_r*vsini*zi*zeta*ecc*omega*u1*u2):
                 rm[in_transit_mask] = np.nan
             else:
                 if t_exp != None:
