@@ -1,112 +1,109 @@
 """
-Empirical estimates of microturbulence (vmic / xi) and macroturbulence (vmac / zeta)
-from stellar parameters (Teff, logg, [Fe/H]).
+Empirical micro- (xi) and macroturbulence (zeta) from Teff [K] and log g [cgs], in km/s,
+for the Hirano+2011 RM model (zeta = radial-tangential macroturbulence; xi in the
+b^2 = 2kT/m + xi^2 convention). No Gaia-ESO relations are used (removed 2026-12-20).
 
-Functions are adapted from iSpec (Blanco-Cuaresma et al. 2014):
-  https://github.com/marblestation/iSpec
+zeta (macroturbulence)
+  log g >= 4.0 : Doyle et al. (2014) Eq. 8 inside 5200-6400 K (log g clipped to 4.0-4.6);
+                 outside, Doyle at the nearest Teff edge + the Valenti & Fischer (2005)
+                 slope (Teff - edge)/650. Cool side = VF05 re-zeroed to Doyle, which
+                 Doyle+2014 Sect. 4.1.2 show agrees with Eq. 8 below 5800 K; hot side is
+                 an extrapolation.
+  log g <  3.5 : Carney et al. (2008) Eq. 5, zeta_RT = -0.80 log g + 7.33 (disk + halo
+                 giants with Teff <= 5000 K; hotter giants are an extrapolation).
+  3.5 - 4.0    : linear in log g between Carney(3.5) and the dwarf value at log g = 4.0.
 
-Relations:
-  vmic — Bruntt et al. (2010), with GES fallback
-  vmac — dwarfs/subgiants (logg >= 3.5): Doyle et al. (2014) inside its calibration
-         (5200-6400 K; logg clipped to 4.0-4.6). Outside it, the Valenti & Fischer (2005)
-         slope (1/650 km/s per K) anchored to Doyle at the nearest edge, so the relation is
-         continuous and monotonic. On the cool side this is VF05 re-zeroed to Doyle, which
-         Doyle+2014 (Sect. 4.1.2) show agrees with their Eq. 8 below 5800 K (raw VF05 is an
-         upper limit, ~0.4 km/s high); the hot side (> 6400 K) is an extrapolation.
-         Giants (logg < 3.5): GES.
-         (Before 2026-12-20 the dwarf fallback was GES, which rises toward cool stars --
-         6.9 km/s at 3500 K -- and jumped at the Doyle Teff/logg edges.)
+xi (microturbulence)
+  Bruntt et al. (2010) inside its range (log g > 4.0, 5000-6500 K); elsewhere Adibekyan
+  et al. (2012, A&A 547, A36) Eq. 1 with Teff clipped to its 4500-6500 K range (valid for
+  log g 3-5). Linear blends over 5000-5250 K, 6250-6500 K and log g 4.0-4.2 (inside both
+  calibrations) join the two; pure Bruntt for 5250-6250 K, log g >= 4.2.
+  Giants: Holtzman et al. (2015, APOGEE DR12) Eq. 1, xi = 2.478 - 0.325 log g (fit to
+  log g < 3.8, [M/H] > -1), blended linearly into the dwarf relation over log g 3.0-3.8,
+  where both are inside their calibrations.
 """
 
 import numpy as np
+
+
+def _clip(x, lo, hi):
+    return min(max(x, lo), hi)
+
+
+def _ramp(x, x0, x1):
+    """0 at x <= x0, 1 at x >= x1, linear in between."""
+    return _clip((x - x0) / (x1 - x0), 0.0, 1.0)
 
 
 # ---------------------------------------------------------------------------
 # Macroturbulence (vmac / zeta)
 # ---------------------------------------------------------------------------
 
-def _vmac_doyle2014(teff, logg, feh):
-    """Doyle et al. (2014); valid for Teff 5200–6400 K, logg 4.0–4.6."""
-    t0, g0 = 5777, 4.44
-    if teff < 5200 or teff > 6400 or logg < 4.0 or logg > 4.6:
-        return np.nan
-    return 3.21 + 2.33e-3*(teff - t0) + 2e-6*(teff - t0)**2 - 2*(logg - g0)
-
-
-def _vmac_ges(teff, logg, feh):
-    """Bergemann (Gaia ESO Survey); broader validity."""
-    t0, g0 = 5500, 4.0
-    if logg >= 3.5:
-        if teff >= 5000:
-            return 3*(1.15 + 7e-4*(teff-t0) + 1.2e-6*(teff-t0)**2
-                      - 0.13*(logg-g0) + 0.13*(logg-g0)**2
-                      - 0.37*feh - 0.07*feh**2)
-        else:
-            return 3*(1.15 + 2e-4*(teff-t0) + 3.95e-7*(teff-t0)**2
-                      - 0.13*(logg-g0) + 0.13*(logg-g0)**2)
-    else:
-        return 3*(1.15 + 2.2e-5*(teff-t0) - 0.5e-7*(teff-t0)**2
-                  - 0.1*(logg-g0) + 0.04*(logg-g0)**2
-                  - 0.37*feh - 0.07*feh**2)
-
-
 VF05_SLOPE = 1.0 / 650.0   # km/s per K, Valenti & Fischer (2005): vmac = 3.98 + (Teff-5770)/650
 
 
-def _vmac_doyle2014_clipped(teff, logg):
-    """Doyle et al. (2014) Eq. 8 with logg clipped to its 4.0-4.6 calibration range."""
+def _vmac_doyle2014(teff, logg):
+    """Doyle et al. (2014) Eq. 8, log g clipped to its 4.0-4.6 calibration."""
     t0, g0 = 5777, 4.44
-    g = min(max(logg, 4.0), 4.6)
+    g = _clip(logg, 4.0, 4.6)
     return 3.21 + 2.33e-3*(teff - t0) + 2e-6*(teff - t0)**2 - 2*(g - g0)
 
 
-def estimate_vmac(teff, logg, feh):
-    """
-    Macroturbulence velocity (km/s), radial-tangential zeta (the Hirano+2011 convention).
+def _vmac_dwarf(teff, logg):
+    """Doyle inside 5200-6400 K, VF05 slope from the nearest Doyle edge outside."""
+    edge = _clip(teff, 5200.0, 6400.0)
+    return _vmac_doyle2014(edge, logg) + VF05_SLOPE * (teff - edge)
 
-    logg >= 3.5: Doyle2014 for 5200 <= Teff <= 6400 K; outside, Doyle at the nearest edge
-    plus the VF05 slope (Teff - edge)/650.  logg < 3.5: GES.
-    """
-    if logg < 3.5:
-        return max(float(_vmac_ges(teff, logg, feh)), 0.0)
-    edge = min(max(teff, 5200.0), 6400.0)
-    # ponytail: below ~4700 K and above 6400 K this is an extrapolation of the VF05 slope
-    out = _vmac_doyle2014_clipped(edge, logg) + VF05_SLOPE * (teff - edge)
-    return max(float(out), 0.0)
+
+def _vmac_carney2008(logg):
+    """Carney et al. (2008) Eq. 5, radial-tangential, giants."""
+    return -0.80 * logg + 7.33
+
+
+def estimate_vmac(teff, logg, feh=0.0):
+    """Macroturbulence zeta (km/s). feh is accepted for API compatibility and unused."""
+    if logg >= 4.0:
+        v = _vmac_dwarf(teff, logg)
+    elif logg < 3.5:
+        v = _vmac_carney2008(logg)
+    else:
+        w = _ramp(logg, 3.5, 4.0)
+        v = (1.0 - w) * _vmac_carney2008(3.5) + w * _vmac_dwarf(teff, 4.0)
+    return max(float(v), 0.0)
 
 
 # ---------------------------------------------------------------------------
 # Microturbulence (vmic / xi)
 # ---------------------------------------------------------------------------
 
-def _vmic_bruntt2010(teff, logg, feh):
-    """Bruntt et al. (2010); valid for logg > 4, 5000 < Teff < 6500 K."""
-    if logg < 4 or teff < 5000 or teff > 6500:
-        return np.nan
+def _vmic_bruntt2010(teff):
+    """Bruntt et al. (2010); valid for log g > 4, 5000 < Teff < 6500 K."""
     t0 = 5700
     return 1.01 + 4.561e-4*(teff - t0) + 2.75e-7*(teff - t0)**2
 
 
-def _vmic_ges(teff, logg, feh):
-    """Bergemann (Gaia ESO Survey)."""
-    t0, g0 = 5500, 4.0
-    if logg >= 3.5:
-        teff_eff = teff if teff >= 5000 else 5000
-        return (1.05 + 2.51e-4*(teff_eff-t0) + 1.5e-7*(teff_eff-t0)**2
-                - 0.14*(logg-g0) - 0.005*(logg-g0)**2
-                + 0.05*feh + 0.01*feh**2)
-    else:
-        return (1.25 + 4.01e-4*(teff-t0) + 3.1e-7*(teff-t0)**2
-                - 0.14*(logg-g0) - 0.005*(logg-g0)**2
-                + 0.05*feh + 0.01*feh**2)
+def _vmic_adibekyan2012(teff, logg):
+    """Adibekyan et al. (2012) Eq. 1 (HARPS FGK dwarfs, Teff 4500-6500 K, log g 3-5);
+    Teff clipped to that range (the quadratic has its minimum near 4600 K)."""
+    t = _clip(teff, 4500.0, 6500.0)
+    return 9.185 - 3.161e-3*t + 3.436e-7*t**2 - 0.316*logg
 
 
-def estimate_vmic(teff, logg, feh):
-    """
-    Microturbulence velocity (km/s).
-    Tries Bruntt2010 first; falls back to GES if out of range.
-    """
-    v = _vmic_bruntt2010(teff, logg, feh)
-    if np.isnan(v):
-        v = _vmic_ges(teff, logg, feh)
+def _vmic_holtzman2015(logg):
+    """Holtzman et al. (2015) Eq. 1, APOGEE DR12 (log g < 3.8, [M/H] > -1)."""
+    return 2.478 - 0.325 * logg
+
+
+def _vmic_dwarf(teff, logg):
+    """Bruntt inside its box, Adibekyan outside, joined by linear blends."""
+    # blends lie where BOTH relations are inside their calibrations (Bruntt never extrapolated)
+    w = (_ramp(teff, 5000.0, 5250.0) * (1.0 - _ramp(teff, 6250.0, 6500.0))
+         * _ramp(logg, 4.0, 4.2))
+    return w * _vmic_bruntt2010(teff) + (1.0 - w) * _vmic_adibekyan2012(teff, logg)
+
+
+def estimate_vmic(teff, logg, feh=0.0):
+    """Microturbulence xi (km/s). feh is accepted for API compatibility and unused."""
+    w = _ramp(logg, 3.0, 3.8)
+    v = (1.0 - w) * _vmic_holtzman2015(logg) + w * _vmic_dwarf(teff, logg)
     return max(float(v), 0.0)
