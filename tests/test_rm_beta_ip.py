@@ -2,7 +2,7 @@
 Tests for RM β_IP lookup improvements:
 
 1. Dot-notation instrument names: 'HARPS.jiang0' should resolve to HARPS β_IP
-2. flux_weighted numeric resolution: passing R as a number computes β_IP = c/(R·2√(2ln2))
+2. flux_weighted numeric resolution: passing R as a number computes β_IP = c/(R·2√ln2)
 """
 
 import numpy as np
@@ -57,19 +57,19 @@ class TestBetaIPDotNotation:
 
 
 # ---------------------------------------------------------------------------
-# 2.  flux_weighted numeric resolution: resolution → β_IP = c/(R·2√(2ln2))
+# 2.  flux_weighted numeric resolution: resolution → β_IP = c/(R·2√ln2)
 # ---------------------------------------------------------------------------
 
 class TestBetaIPFromResolution:
 
     def _expected_beta_ip(self, R):
         c_kms = 2.998e5
-        return c_kms / (R * 2.0 * np.sqrt(2.0 * np.log(2.0)))
+        return c_kms / (R * 2.0 * np.sqrt(np.log(2.0)))
 
     def test_resolution_gives_correct_beta_ip(self):
         """Passing resolution=115000 gives β_IP close to the hardcoded HARPS value."""
         from allesfast.computer import _BETA_IP_KMS
-        beta_harps  = _BETA_IP_KMS['HARPS']          # 1.10 km/s
+        beta_harps  = _BETA_IP_KMS['HARPS']          # 1.56 km/s
         beta_from_r = self._expected_beta_ip(115000)
         assert abs(beta_harps - beta_from_r) < 0.05, (
             f"HARPS β_IP={beta_harps} vs computed={beta_from_r:.3f}")

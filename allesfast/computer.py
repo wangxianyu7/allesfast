@@ -105,23 +105,27 @@ _m_Fe_kg = 56 * 1.66054e-27      # Iron atom mass, kg (dominant lines in RV anal
 _c_kms   = 2.998e5               # Speed of light, km/s (for β_IP from resolution R)
 
 # Instrumental profile Gaussian width β_IP for common RV spectrographs (km/s).
-# β_IP = c / (R * 2*sqrt(2*ln2))  where R is the spectral resolving power.
+# β_IP = c / (R * 2*sqrt(ln2))  where R is the spectral resolving power.
+# Hirano+2011 Eq. 14 writes the Gaussian as exp(-v^2/beta^2): beta is the 1/e HALF-WIDTH
+# (= sqrt(2) sigma), the same convention as beta_thermal = sqrt(2kT/m) and xi. So the
+# instrumental FWHM c/R is divided by 2 sqrt(ln2) = 1.665, not by 2 sqrt(2 ln2) = 2.355
+# (the latter is sigma and understated beta_IP by sqrt(2); fixed 2026-12-20).
 # Used to compute the full Gaussian broadening for the Hirano RM model:
 #   β = sqrt(β_thermal² + ξ² + β_IP²)   [Hirano+2011 Eq. 20]
 _BETA_IP_KMS = {
-    'Keck':     2.55,   # R ≈  50000, Keck/HIRES
-    'HARPS':    1.10,   # R ≈ 115000
-    'HARPS-N':  1.11,   # R ≈ 115000, TNG/HARPS-N
-    'FIES':     1.89,   # R ≈  67000, NOT/FIES (high-res mode)
-    'CORALIE':  2.55,   # R ≈  50000
-    'HDS':      2.83,   # R ≈  45000, Subaru/HDS
-    'NEID':     1.16,   # R ≈ 110000, WIYN/NEID
-    'KPF':      1.30,   # R ≈  98000, Keck/KPF
-    'MAROON-X': 1.50,   # R ≈  85000, Gemini/MAROON-X
-    'ESPRESSO': 0.91,   # R ≈ 140000, VLT/ESPRESSO (1-UT mode)
-    'CARMENES': 1.35,   # R ≈  94600, CAHA/CARMENES VIS
+    'Keck':     3.60,   # R ≈  50000, Keck/HIRES
+    'HARPS':    1.57,   # R ≈ 115000
+    'HARPS-N':  1.57,   # R ≈ 115000, TNG/HARPS-N
+    'FIES':     2.69,   # R ≈  67000, NOT/FIES (high-res mode)
+    'CORALIE':  3.60,   # R ≈  50000
+    'HDS':      4.00,   # R ≈  45000, Subaru/HDS
+    'NEID':     1.64,   # R ≈ 110000, WIYN/NEID
+    'KPF':      1.84,   # R ≈  98000, Keck/KPF
+    'MAROON-X': 2.12,   # R ≈  85000, Gemini/MAROON-X
+    'ESPRESSO': 1.29,   # R ≈ 140000, VLT/ESPRESSO (1-UT mode)
+    'CARMENES': 1.90,   # R ≈  94600, CAHA/CARMENES VIS
 }
-_DEFAULT_BETA_IP_KMS = 2.5   # conservative default for unlisted instruments
+_DEFAULT_BETA_IP_KMS = 3.60  # unlisted instruments: R ~ 50000 (was 2.5 = sigma at R~50000)
 
 
 ###############################################################################
@@ -218,7 +222,7 @@ def get_rm_hirano2011(time, rr, ar, period, t0, inc, ecc, omega, lambda_r, vsini
                         e.g. 'HARPS.jiang0' resolves to 'HARPS' for β_IP lookup.
                         Unknown base names fall back to _DEFAULT_BETA_IP_KMS.
     resolution : float  Spectral resolving power R.  When provided, β_IP is
-                        computed as c/(R·2√(2ln2)) and overrides the inst lookup.
+                        computed as c/(R·2√ln2) (Hirano 1/e half-width) and overrides the inst lookup.
                         Corresponds to settings.csv: 'b_flux_weighted_inst,85000'.
 
     Full Gaussian broadening (Hirano+2011 Eq. 20):
@@ -233,7 +237,7 @@ def get_rm_hirano2011(time, rr, ar, period, t0, inc, ecc, omega, lambda_r, vsini
     beta_thermal_kms = np.sqrt(2.0 * _kB_SI * teff / _m_Fe_kg) / 1e3
     if resolution is not None:
         # Explicit resolving power R given: compute β_IP directly
-        beta_ip_kms = _c_kms / (float(resolution) * 2.0 * np.sqrt(2.0 * np.log(2.0)))
+        beta_ip_kms = _c_kms / (float(resolution) * 2.0 * np.sqrt(np.log(2.0)))   # FWHM c/R -> Hirano 1/e half-width
     elif inst:
         # Try full name first; fall back to base name (before first dot)
         base_inst = inst.split('.')[0]
