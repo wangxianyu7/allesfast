@@ -7,7 +7,15 @@ Functions are adapted from iSpec (Blanco-Cuaresma et al. 2014):
 
 Relations:
   vmic — Bruntt et al. (2010), with GES fallback
-  vmac — Doyle et al. (2014), with GES fallback
+  vmac — dwarfs/subgiants (logg >= 3.5): Doyle et al. (2014) inside its calibration
+         (5200-6400 K; logg clipped to 4.0-4.6). Outside it, the Valenti & Fischer (2005)
+         slope (1/650 km/s per K) anchored to Doyle at the nearest edge, so the relation is
+         continuous and monotonic. On the cool side this is VF05 re-zeroed to Doyle, which
+         Doyle+2014 (Sect. 4.1.2) show agrees with their Eq. 8 below 5800 K (raw VF05 is an
+         upper limit, ~0.4 km/s high); the hot side (> 6400 K) is an extrapolation.
+         Giants (logg < 3.5): GES.
+         (Before 2026-12-20 the dwarf fallback was GES, which rises toward cool stars --
+         6.9 km/s at 3500 K -- and jumped at the Doyle Teff/logg edges.)
 """
 
 import numpy as np
@@ -42,15 +50,29 @@ def _vmac_ges(teff, logg, feh):
                   - 0.37*feh - 0.07*feh**2)
 
 
+VF05_SLOPE = 1.0 / 650.0   # km/s per K, Valenti & Fischer (2005): vmac = 3.98 + (Teff-5770)/650
+
+
+def _vmac_doyle2014_clipped(teff, logg):
+    """Doyle et al. (2014) Eq. 8 with logg clipped to its 4.0-4.6 calibration range."""
+    t0, g0 = 5777, 4.44
+    g = min(max(logg, 4.0), 4.6)
+    return 3.21 + 2.33e-3*(teff - t0) + 2e-6*(teff - t0)**2 - 2*(g - g0)
+
+
 def estimate_vmac(teff, logg, feh):
     """
-    Macroturbulence velocity (km/s).
-    Tries Doyle2014 first; falls back to GES if out of range.
+    Macroturbulence velocity (km/s), radial-tangential zeta (the Hirano+2011 convention).
+
+    logg >= 3.5: Doyle2014 for 5200 <= Teff <= 6400 K; outside, Doyle at the nearest edge
+    plus the VF05 slope (Teff - edge)/650.  logg < 3.5: GES.
     """
-    v = _vmac_doyle2014(teff, logg, feh)
-    if np.isnan(v):
-        v = _vmac_ges(teff, logg, feh)
-    return max(float(v), 0.0)
+    if logg < 3.5:
+        return max(float(_vmac_ges(teff, logg, feh)), 0.0)
+    edge = min(max(teff, 5200.0), 6400.0)
+    # ponytail: below ~4700 K and above 6400 K this is an extrapolation of the VF05 slope
+    out = _vmac_doyle2014_clipped(edge, logg) + VF05_SLOPE * (teff - edge)
+    return max(float(out), 0.0)
 
 
 # ---------------------------------------------------------------------------
