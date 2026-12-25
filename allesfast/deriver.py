@@ -180,6 +180,25 @@ def calculate_values_from_model_curves(p, inst, companion):
 ###############################################################################
 #::: the main derive function
 ###############################################################################
+def fitted_stellar_samples(samples, fitkeys):
+    """Posterior samples of the stellar parameters that were fitted.
+
+    config.BASEMENT.params only holds the initial guesses of fitted parameters,
+    so these samples must replace them in every derived quantity.
+    """
+    fitted = {key: samples[:, i] for i, key in enumerate(fitkeys)}
+    star = {}
+    if 'A_rstar' in fitted:
+        star['R_star'] = fitted['A_rstar']
+    if 'A_mstar' in fitted:
+        star['M_star'] = fitted['A_mstar']
+    elif 'A_logmstar' in fitted:
+        star['M_star'] = 10.0 ** fitted['A_logmstar']
+    if 'A_teff' in fitted:
+        star['Teff_star'] = fitted['A_teff']
+    return star
+
+
 def derive(samples, mode):
     '''
     Derives parameter of the system using Winn 2010
@@ -228,6 +247,7 @@ def derive(samples, mode):
         star = sample_stellar(row, size=N_samples)
     else:
         star = {'R_star':np.nan, 'M_star':np.nan, 'Teff_star':np.nan}
+    star.update(fitted_stellar_samples(samples, config.BASEMENT.fitkeys))
     
     
     #==========================================================================
